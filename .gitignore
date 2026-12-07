@@ -20,3 +20,8 @@ build/
 .workbuddy/
 *.log
 .DS_Store
+
+# --- maintainer notes --------------------------------------------------------
+# Kept on this machine only: the original spec, and how this repo is published.
+implementation_plan.md
+docs/publishing.md
