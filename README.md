@@ -7,6 +7,8 @@ history, keeps your top 100 domains, and scopes every query to that list —
 retrieval via Parallel.ai, reranked locally by a cross-encoder, then
 personalised by how often you actually go to each site.
 
+![psearch in a browser](docs/img/ui.png)
+
 ```
 browser History (SQLite)  →  top-100 domains (JSON cache)
         ↓

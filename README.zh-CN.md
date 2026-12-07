@@ -4,6 +4,8 @@
 
 只搜索**你真正会去**的网站：读取浏览器历史，留访问量最高的 100 个域名，把每次查询限定在这份名单里。检索走 Parallel.ai，本地交叉编码器重排，再按访问频次加权。
 
+![psearch 界面](docs/img/ui.png)
+
 ## 安装
 
 ```bash
@@ -13,7 +15,7 @@ cp config.example.yaml config.yaml
 cp .env.example .env      # 填 PARALLEL_API_KEY
 ```
 
-两个文件都被 git 忽略，不建也能跑，用的是内置默认值。
+两个文件都被 git 忽略，不建也能跑。
 
 ## 使用
 
