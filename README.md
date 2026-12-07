@@ -1,5 +1,7 @@
 # psearch
 
+English | [简体中文](README.zh-CN.md)
+
 Search only the sites **you** actually visit. `psearch` reads your browser
 history, keeps your top 100 domains, and scopes every query to that list —
 retrieval via Parallel.ai, reranked locally by a cross-encoder, then
