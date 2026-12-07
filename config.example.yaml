@@ -1,0 +1,72 @@
+# ---------------------------------------------------------------------------
+# psearch configuration
+#
+# Copy to `config.yaml` (git-ignored — it holds your personal domain index and
+# therefore your browsing habits). Every key is optional; anything left out
+# falls back to the defaults in `src/psearch/config.py`.
+#
+#   cp config.example.yaml config.yaml
+#
+# `psearch sync`      reads browser history -> ~/.cache/psearch/top_domains.json
+# `psearch query "…"` searches ONLY the domains in that cache
+# `psearch serve`     opens the local web UI
+# ---------------------------------------------------------------------------
+
+# Domains that never belong in the index. Matching is by domain family:
+#   google.com        -> google.com, mail.google.com, google.com.hk, google.co.jp
+#   book.douban.com   -> only that subtree (the parent stays in the index)
+#   t.co / localhost  -> exactly that host (single-letter brands stay narrow)
+exclude_domains:
+  # search engines and webmail — you already have the search engine
+  - google.com
+  - bing.com
+  - baidu.com
+  - duckduckgo.com
+  # work tools: you open these directly, you never want to search them
+  - mail.google.com
+  - calendar.google.com
+  - docs.google.com
+  - drive.google.com
+  - meet.google.com
+  - login.microsoftonline.com
+  - slack.com
+  - notion.so
+  - tencent.com
+  # social feeds: high visit counts, low search value
+  - facebook.com
+  - x.com
+  - instagram.com
+  # loopback, in case a dev server ever ends up in history
+  - localhost
+  - 127.0.0.1
+
+history:
+  limit: 100          # how many domains to keep
+  browser: auto       # auto | chrome | chromium | edge | brave | firefox
+  # db_path: C:\Users\you\AppData\Local\Google\Chrome\User Data\Default\History
+
+retrieval:
+  base_url: https://api.parallel.ai
+  mode: fast          # fast | turbo | basic
+  max_chars_total: 15000
+  max_results: 20     # hard API cap per request
+  split: true         # two-bucket split + RRF (recommended)
+  bucket_a_size: 25   # bucket A = top N most-visited
+  rrf_k: 60
+  timeout_s: 25
+  max_retries: 2
+
+rerank:
+  enabled: true
+  model: ms-marco-MultiBERT-L-12   # multilingual mMARCO; the L-12 MiniLM is English-only
+  max_length: 192   # tokens per (query, passage) pair; ~0.6s Latin / ~1.2s CJK on CPU
+
+personalization:
+  alpha: 0.08         # weight of the log-scaled visit prior
+  gamma: 0.85         # per-domain decay factor
+  max_per_domain: 3   # hard cap inside the top K
+  top_k: 10
+
+server:
+  host: 127.0.0.1
+  port: 8000

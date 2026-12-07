@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>psearch — search your own web</title>
+<link rel="icon" href="/favicon.ico" />
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --bg-soft: #f4f2ec;
+    --surface: #ffffff;
+    --ink: #17171a;
+    --ink-2: #3c3c45;
+    --muted: #71717f;
+    --faint: #9b9ba6;
+    --line: #e5e2da;
+    --line-strong: #d3cfc4;
+    --accent: #146356;
+    --accent-soft: #e4f1ed;
+    --accent-ink: #0d4a41;
+    --warn: #a4560e;
+    --warn-soft: #fdf2e3;
+    --danger: #9b2c2c;
+    --radius: 14px;
+    --shadow-sm: 0 1px 2px rgba(23, 23, 26, .04);
+    --shadow-md: 0 6px 24px -12px rgba(23, 23, 26, .18), 0 2px 6px -4px rgba(23, 23, 26, .08);
+    --shadow-lg: 0 24px 60px -28px rgba(23, 23, 26, .35);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131315;
+      --bg-soft: #1b1b1e;
+      --surface: #1d1d21;
+      --ink: #f2f1ed;
+      --ink-2: #d2d1cb;
+      --muted: #9d9ca6;
+      --faint: #6f6e79;
+      --line: #2c2c31;
+      --line-strong: #3a3a41;
+      --accent: #5fbfa6;
+      --accent-soft: #182c27;
+      --accent-ink: #a8e3d2;
+      --warn: #e0a867;
+      --warn-soft: #2b2318;
+      --danger: #e08b8b;
+      --shadow-md: 0 6px 24px -14px rgba(0, 0, 0, .7);
+      --shadow-lg: 0 24px 60px -30px rgba(0, 0, 0, .8);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 320px;
+    background: radial-gradient(60% 100% at 50% 0%, var(--accent-soft), transparent 72%);
+    opacity: .55;
+    pointer-events: none;
+    z-index: 0;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: inherit; }
+  ::selection { background: var(--accent-soft); }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: min(880px, 100% - 40px);
+    margin: 0 auto;
+    padding: 22px 0 64px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ---------------- top bar ---------------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: -.01em; }
+  .brand .mark {
+    width: 24px; height: 24px; border-radius: 7px; background: var(--accent);
+    display: grid; place-items: center; color: #fff; font-size: 12px;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,.14);
+  }
+  .brand span.word { font-family: var(--mono); font-size: 14.5px; letter-spacing: -.02em; }
+  .brand .ver { font-family: var(--mono); font-size: 10.5px; color: var(--faint); margin-left: 2px; }
+
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 11.5px; font-family: var(--mono); color: var(--muted);
+    background: var(--surface); border: 1px solid var(--line);
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .dot.warn { background: var(--warn); }
+
+  .btn {
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    padding: 7px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 500;
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.06); color: #fff; }
+
+  /* ---------------- hero ---------------- */
+  main.centered { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 6vh; }
+  main.centered .hero { padding-top: 0; }
+  .hero { padding: clamp(28px, 6vh, 64px) 0 0; text-align: center; }
+  .hero.compact { padding-top: 12px; }
+  .hero.compact .hero-title, .hero.compact .hero-sub { display: none; }
+  .hero-title {
+    font-family: var(--serif); font-weight: 500; letter-spacing: -.025em;
+    font-size: clamp(27px, 4.4vw, 38px); line-height: 1.12; margin: 0 0 10px;
+  }
+  .hero-sub { margin: 0 0 26px; color: var(--muted); font-size: 14px; }
+  .hero.compact .searchbox-wrap { margin-top: 4px; }
+
+  .searchbox-wrap { position: relative; margin: 0 auto; max-width: 720px; }
+  .searchbox {
+    display: flex; align-items: center; gap: 11px;
+    background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: var(--radius); padding: 6px 6px 6px 15px;
+    box-shadow: var(--shadow-md);
+    transition: border-color .16s, box-shadow .16s;
+  }
+  .searchbox:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow-md);
+  }
+  .searchbox svg { flex: none; color: var(--faint); }
+  .searchbox input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+    font-size: 15.5px; color: var(--ink); padding: 8px 0;
+  }
+  .searchbox input::placeholder { color: var(--faint); }
+  .searchbox kbd {
+    font-family: var(--mono); font-size: 10.5px; color: var(--faint);
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+    padding: 2px 6px; margin-right: 2px; flex: none;
+  }
+  .searchbox .go {
+    flex: none; border: 0; background: var(--accent); color: #fff; font-weight: 550;
+    font-size: 13px; padding: 9px 16px; border-radius: 9px; transition: filter .15s;
+  }
+  .searchbox .go:hover { filter: brightness(1.07); }
+  .searchbox .go:disabled { opacity: .6; cursor: progress; }
+
+  /* ---------------- controls ---------------- */
+  .controls {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 10px 18px; margin: 16px auto 0; max-width: 720px;
+  }
+  .seg {
+    display: inline-flex; background: var(--bg-soft); border: 1px solid var(--line);
+    border-radius: 9px; padding: 2px; gap: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: 11.5px; font-family: var(--mono); padding: 5px 11px; border-radius: 7px;
+    transition: background .15s, color .15s;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--surface); color: var(--accent-ink); box-shadow: var(--shadow-sm);
+    font-weight: 600;
+  }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); user-select: none; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch .track {
+    width: 30px; height: 17px; border-radius: 999px; background: var(--line-strong);
+    position: relative; transition: background .18s; flex: none;
+  }
+  .switch .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+    transition: transform .18s;
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(13px); }
+  .switch input:focus-visible + .track { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .switch:hover .track { filter: brightness(.97); }
+
+  /* ---------------- meta strip ---------------- */
+  .meta {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    margin: 30px 0 12px; padding-top: 14px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; color: var(--faint);
+  }
+  .meta .left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .meta b { color: var(--ink-2); font-weight: 600; }
+  .meta .sep { opacity: .5; }
+  .notice {
+    margin: 0 0 14px; padding: 9px 12px; border-radius: 9px; font-size: 12.5px;
+    background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent);
+  }
+
+  /* ---------------- results ---------------- */
+  .results { display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    position: relative;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 15px 18px 13px;
+    transition: border-color .16s, box-shadow .16s, transform .16s;
+  }
+  .card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+  .card.focused { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  .card-head { display: flex; gap: 12px; align-items: baseline; }
+  .rank { font-family: var(--mono); font-size: 11px; color: var(--faint); flex: none; padding-top: 3px; width: 18px; }
+  .titles { min-width: 0; flex: 1; }
+  .title {
+    display: inline-block; font-size: 16px; font-weight: 560; letter-spacing: -.011em;
+    line-height: 1.34; text-decoration: none; color: var(--ink);
+  }
+  .title:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+  .crumbs { display: flex; align-items: center; gap: 7px; margin-top: 5px; min-width: 0; }
+  .domain {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: -.01em;
+    background: var(--accent-soft); color: var(--accent-ink);
+    padding: 2px 7px; border-radius: 5px; flex: none; font-weight: 550;
+  }
+  .path {
+    font-family: var(--mono); font-size: 10.5px; color: var(--faint);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .excerpt {
+    margin: 8px 0 0 30px; font-size: 13.5px; line-height: 1.58; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .excerpt.empty { display: none; }
+
+  .card-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin: 11px 0 0 30px; padding-top: 9px; border-top: 1px dashed var(--line);
+  }
+  .scores { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .scores .item { display: inline-flex; align-items: center; gap: 5px; }
+  .scores b { color: var(--ink-2); font-weight: 600; }
+  .meter { width: 46px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .meter > i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  .exclude {
+    border: 0; background: transparent; color: var(--faint); font-size: 11px;
+    padding: 3px 6px; border-radius: 6px; opacity: 0; transition: opacity .15s, color .15s, background .15s;
+    white-space: nowrap;
+  }
+  .card:hover .exclude, .card.focused .exclude, .exclude:focus-visible { opacity: 1; }
+  .exclude:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent); }
+
+  /* ---------------- skeletons / empty ---------------- */
+  .skeleton { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+  .sk-line { height: 11px; border-radius: 5px; background: linear-gradient(90deg, var(--bg-soft) 25%, var(--line) 50%, var(--bg-soft) 75%); background-size: 200% 100%; animation: shimmer 1.3s infinite linear; }
+  .sk-line.w40 { width: 40%; } .sk-line.w70 { width: 72%; } .sk-line.w95 { width: 95%; margin-top: 10px; } .sk-line.w60 { width: 60%; margin-top: 8px; }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+  .idle { padding: 34px 0 0; text-align: center; }
+  .idle-hints {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 34px; max-width: 430px; margin: 0 auto; text-align: left;
+  }
+  .idle-hints > div { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--muted); }
+  .idle-hints kbd {
+    font-family: var(--mono); font-size: 9.5px; color: var(--ink-2);
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+    padding: 1px 6px; background: var(--surface); min-width: 20px;
+    display: inline-block; text-align: center; flex: none;
+  }
+  .idle-note {
+    margin: 24px 0 0; font-family: var(--mono); font-size: 10.5px; color: var(--faint);
+  }
+
+  .empty { text-align: center; padding: 54px 20px; color: var(--muted); }  .empty .glyph { font-size: 26px; color: var(--faint); margin-bottom: 12px; }
+  .empty h3 { margin: 0 0 6px; font-size: 15px; color: var(--ink); font-weight: 550; }
+  .empty p { margin: 0 0 16px; font-size: 13px; max-width: 380px; margin-inline: auto; }
+
+  footer { margin-top: auto; padding-top: 40px; text-align: center; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+
+  /* ---------------- drawer ---------------- */
+  .scrim {
+    position: fixed; inset: 0; background: rgba(20, 20, 24, .22); backdrop-filter: blur(1.5px);
+    opacity: 0; pointer-events: none; transition: opacity .22s; z-index: 30;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(408px, 94vw);
+    background: var(--surface); border-left: 1px solid var(--line);
+    box-shadow: var(--shadow-lg); z-index: 40;
+    transform: translateX(102%); transition: transform .26s cubic-bezier(.3,.8,.3,1);
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: none; }
+  .drawer-head { padding: 18px 20px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .drawer-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .drawer-head p { margin: 4px 0 0; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .x { border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; padding: 2px 6px; border-radius: 7px; }
+  .x:hover { background: var(--bg-soft); color: var(--ink); }
+  .drawer-actions { padding: 12px 20px; display: flex; gap: 8px; border-bottom: 1px solid var(--line); }
+  .drawer-actions .btn { flex: 1; justify-content: center; text-align: center; }
+  .domain-list { list-style: none; margin: 0; padding: 6px 8px 24px; overflow-y: auto; flex: 1; }
+  .domain-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; }
+  .domain-row:hover { background: var(--bg-soft); }
+  .domain-row .idx { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 20px; flex: none; }
+  .domain-row .name { font-size: 12.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .domain-row .bar { width: 52px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; flex: none; }
+  .domain-row .bar > i { display: block; height: 100%; background: var(--accent); }
+  .domain-row .visits { font-family: var(--mono); font-size: 10px; color: var(--faint); width: 40px; text-align: right; flex: none; }
+  .domain-row .drop { border: 0; background: transparent; color: var(--faint); opacity: 0; font-size: 13px; padding: 0 4px; border-radius: 5px; }
+  .domain-row:hover .drop { opacity: 1; }
+  .domain-row .drop:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+
+  /* ---------------- toast ---------------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
+    background: var(--ink); color: var(--bg); font-size: 12.5px;
+    padding: 9px 16px; border-radius: 999px; box-shadow: var(--shadow-lg);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+    max-width: 88vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 640px) {
+    .app { width: calc(100% - 24px); padding-top: 14px; }
+    .brand .ver, .searchbox kbd { display: none; }
+    .searchbox .go { padding: 9px 12px; font-size: 12px; }
+    .card { padding: 14px 14px 12px; }
+    .excerpt, .card-foot { margin-left: 0; }
+    .card-foot { margin-top: 10px; }
+    .meta { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark">◐</span>
+      <span class="word">psearch</span>
+      <span class="ver">top-100</span>
+    </div>
+    <div class="topbar-right">
+      <span class="pill" id="statusPill" title="Index status">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">loading…</span>
+      </span>
+      <button class="btn" id="drawerBtn" aria-haspopup="dialog">Top 100</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="hero">
+      <h1 class="hero-title">Search your own web.</h1>
+      <p class="hero-sub">Only the sites you actually visit. Nothing else gets a vote.</p>
+
+      <div class="searchbox-wrap">
+        <form class="searchbox" id="searchForm" autocomplete="off">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+          </svg>
+          <input id="q" type="search" placeholder="Search your top 100 sites…" aria-label="Search query" spellcheck="false" />
+          <kbd>/</kbd>
+          <button class="go" id="goBtn" type="submit">Search</button>
+        </form>
+
+        <div class="controls">
+          <div class="seg" id="modeSeg" role="group" aria-label="Search mode">
+            <button type="button" data-mode="fast" aria-pressed="true">fast</button>
+            <button type="button" data-mode="turbo" aria-pressed="false">turbo</button>
+            <button type="button" data-mode="basic" aria-pressed="false">basic</button>
+          </div>
+          <label class="switch" title="Split the index into two buckets and fuse with RRF">
+            <input type="checkbox" id="splitToggle" checked />
+            <span class="track"></span>2-bucket split
+          </label>
+          <label class="switch" title="Rerank candidates with a local cross-encoder">
+            <input type="checkbox" id="rerankToggle" checked />
+            <span class="track"></span>local reranker
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section id="metaBar" class="meta" hidden></section>
+    <section id="notice" class="notice" hidden></section>
+    <section id="results" class="results" aria-live="polite"></section>
+    <section id="empty" class="empty" hidden></section>
+  </main>
+
+  <footer id="footer">local only · nothing leaves your machine except the retrieval query</footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Indexed domains" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <h2>Indexed domains</h2>
+      <p id="drawerSub">—</p>
+    </div>
+    <button class="x" id="drawerClose" aria-label="Close">×</button>
+  </div>
+  <div class="drawer-actions">
+    <button class="btn primary" id="syncBtn">Sync browser history</button>
+    <button class="btn" id="refreshBtn" title="Reload the cached list">Reload</button>
+  </div>
+  <ol class="domain-list" id="domainList"></ol>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    form: $("searchForm"), input: $("q"), go: $("goBtn"),
+    results: $("results"), empty: $("empty"), meta: $("metaBar"), notice: $("notice"),
+    hero: $("hero"), main: $("main"), modeSeg: $("modeSeg"), split: $("splitToggle"), rerank: $("rerankToggle"),
+    statusDot: $("statusDot"), statusText: $("statusText"),
+    drawer: $("drawer"), scrim: $("scrim"), drawerBtn: $("drawerBtn"), drawerClose: $("drawerClose"),
+    domainList: $("domainList"), drawerSub: $("drawerSub"), syncBtn: $("syncBtn"), refreshBtn: $("refreshBtn"),
+    toast: $("toast"),
+  };
+
+  const store = {
+    get(k, fallback) {
+      try { const v = localStorage.getItem("psearch." + k); return v === null ? fallback : JSON.parse(v); }
+      catch { return fallback; }
+    },
+    set(k, v) { try { localStorage.setItem("psearch." + k, JSON.stringify(v)); } catch {} },
+  };
+
+  const state = {
+    mode: store.get("mode", "fast"),
+    split: store.get("split", true),
+    rerank: store.get("rerank", true),
+    query: "",
+    results: [],
+    domains: [],
+    lastSync: null,
+    busy: false,
+    focusIndex: -1,
+  };
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v, d = 2) => (typeof v === "number" && isFinite(v) ? v.toFixed(d) : "—");
+  const ms = (v) => (typeof v === "number" ? Math.round(v) + " ms" : "—");
+  const stamp = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 16);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+
+  function toast(message, ms = 2600) {
+    el.toast.textContent = message;
+    el.toast.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.toast.classList.remove("show"), ms);
+  }
+
+  async function api(path, options = {}) {
+    const res = await fetch(path, { headers: { "accept": "application/json", ...(options.body ? { "content-type": "application/json" } : {}) }, ...options });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = { detail: text }; }
+    if (!res.ok) {
+      const err = new Error((data && (data.detail || data.code)) || ("HTTP " + res.status));
+      err.status = res.status;
+      err.code = data && data.code;
+      err.detail = data && data.detail;
+      throw err;
+    }
+    return data;
+  }
+
+  /* ------------------------------- status ------------------------------- */
+  function setStatus(domains, reranker, apiKey) {
+    const count = domains.length;
+    el.statusDot.className = "dot " + (count ? (apiKey ? "on" : "warn") : "warn");
+    if (!count) el.statusText.textContent = "no domains indexed";
+    else if (!apiKey) el.statusText.textContent = count + " domains · key missing";
+    else     el.statusText.textContent = count + " domains";
+    el.drawerSub.textContent = count
+      ? count + " domains · " + (reranker && reranker !== "disabled" ? "local rerank ready" : "rerank off")
+      : "nothing indexed yet";
+  }
+
+  /* ------------------------------- search ------------------------------- */
+  function skeletons(n = 3) {
+    el.results.innerHTML = Array.from({ length: n }).map(() => `
+      <div class="skeleton">
+        <div class="sk-line w40"></div>
+        <div class="sk-line w95"></div>
+        <div class="sk-line w70"></div>
+      </div>`).join("");
+  }
+
+  function renderIdle() {
+    if (state.query) return;
+    el.empty.hidden = true;
+    el.meta.hidden = true;
+    el.main?.classList.add("centered");
+    const count = state.domains.length;
+    const note = count
+      ? count + " domains indexed" + (state.lastSync ? " · synced " + stamp(state.lastSync) : "")
+      : "nothing indexed yet — open the drawer and sync your history";
+    el.results.innerHTML = `
+      <div class="idle">
+        <div class="idle-hints">
+          <div><kbd>/</kbd> focus search</div>
+          <div><kbd>j</kbd><kbd>k</kbd> move through results</div>
+          <div><kbd>d</kbd> top-100 drawer</div>
+          <div><kbd>enter</kbd> open focused result</div>
+        </div>
+        <p class="idle-note">${esc(note)}</p>
+      </div>`;
+  }
+
+  function renderEmpty(title, body, actionLabel, action) {
+    el.results.innerHTML = "";
+    el.meta.hidden = true;
+    el.empty.hidden = false;
+    el.empty.innerHTML = `
+      <div class="glyph">◌</div>
+      <h3>${esc(title)}</h3>
+      <p>${esc(body)}</p>
+      ${actionLabel ? `<button class="btn primary" id="emptyAction">${esc(actionLabel)}</button>` : ""}`;
+    if (actionLabel) $("emptyAction").addEventListener("click", action);
+  }
+
+  function scoreRow(r, scoring) {
+    const label = scoring === "reranker" ? "relevance" : "native";
+    const pct = Math.max(2, Math.min(100, Math.round((r.rerank_score || 0) * 100)));
+    return `
+      <span class="item" title="${scoring === "reranker" ? "Local cross-encoder score" : "Parallel native rank (normalised)"}">
+        ${label} <b>${num(r.rerank_score)}</b>
+        <span class="meter"><i style="width:${pct}%"></i></span>
+      </span>
+      <span class="item" title="Log-scaled visit prior from your history">prior <b>${num(r.visit_prior)}</b></span>
+      ${r.decay < 0.999 ? `<span class="item" title="Per-domain decay">decay <b>×${num(r.decay)}</b></span>` : ""}
+      ${r.rrf_score ? `<span class="item" title="Reciprocal Rank Fusion score">rrf <b>${num(r.rrf_score, 4)}</b></span>` : ""}`;
+  }
+
+  function renderResults(data) {
+    el.empty.hidden = true;
+    state.results = data.results || [];
+    state.focusIndex = -1;
+
+    const lat = data.latency_ms || {};
+    el.meta.hidden = false;
+    el.meta.innerHTML = `
+      <div class="left">
+        <b>${state.results.length}</b> results
+        <span class="sep">·</span> ${esc(data.mode)}
+        <span class="sep">·</span> ${data.split ? "2 buckets" : "1 bucket"}
+        <span class="sep">·</span> ${esc(data.scoring)}
+        <span class="sep">·</span> ${data.candidates} candidates
+      </div>
+      <div class="right">retrieval ${ms(lat.retrieval)} · rerank ${ms(lat.rerank)}${lat.model > 40 ? " · model " + ms(lat.model) : ""} · total <b>${ms(lat.total)}</b></div>`;
+
+    if (data.warnings && data.warnings.length) {
+      el.notice.hidden = false;
+      el.notice.textContent = data.warnings.join(" · ");
+    } else {
+      el.notice.hidden = true;
+    }
+
+    if (!state.results.length) {
+      renderEmpty(
+        "Nothing in your bubble",
+        "Your top domains had nothing for this query. Try turning the split off, using fast mode, or syncing a fresh history.",
+        null
+      );
+      return;
+    }
+
+    el.results.innerHTML = state.results.map((r, i) => `
+      <article class="card" tabindex="-1" data-index="${i}">
+        <div class="card-head">
+          <span class="rank">${String(r.rank).padStart(2, "0")}</span>
+          <div class="titles">
+            <a class="title" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title || r.url)}</a>
+            <div class="crumbs">
+              <span class="domain">${esc(r.domain)}</span>
+              <span class="path">${esc(r.path)}</span>
+            </div>
+          </div>
+        </div>
+        <p class="excerpt${r.excerpt ? "" : " empty"}">${esc(r.excerpt)}</p>
+        <div class="card-foot">
+          <div class="scores">${scoreRow(r, data.scoring)}</div>
+          <button class="exclude" data-domain="${esc(r.domain)}">Exclude ${esc(r.domain)}</button>
+        </div>
+      </article>`).join("");
+
+    el.results.querySelectorAll(".exclude").forEach((btn) => {
+      btn.addEventListener("click", () => excludeDomain(btn.dataset.domain));
+    });
+    el.results.querySelectorAll(".card").forEach((card) => {
+      card.addEventListener("click", (ev) => { if (ev.target.closest("a,button")) return; focusCard(Number(card.dataset.index)); });
+    });
+  }
+
+  function focusCard(index) {
+    const cards = [...el.results.querySelectorAll(".card")];
+    if (!cards.length) return;
+    state.focusIndex = Math.max(0, Math.min(cards.length - 1, index));
+    cards.forEach((c, i) => c.classList.toggle("focused", i === state.focusIndex));
+    cards[state.focusIndex].scrollIntoView({ block: "nearest" });
+  }
+
+  async function search(query) {
+    const q = (query ?? el.input.value).trim();
+    if (!q) { el.input.focus(); return; }
+    if (state.busy) return;
+
+    state.busy = true;
+    state.query = q;
+    el.input.value = q;
+    el.go.disabled = true;
+    el.hero.classList.add("compact");
+    el.main?.classList.remove("centered");
+    el.notice.hidden = true;
+    skeletons(3);
+
+    const params = new URLSearchParams({ q, mode: state.mode, split: String(state.split), rerank: String(state.rerank) });
+    try {
+      const data = await api("/api/search?" + params.toString());
+      renderResults(data);
+      history.replaceState(null, "", "#" + encodeURIComponent(q));
+      store.set("lastQuery", q);
+    } catch (err) {
+      el.meta.hidden = true;
+      if (err.code === "no_domains" || err.status === 409) {
+        renderEmpty("No domains indexed yet", "psearch needs your browser history before it can search. Sync once and you're set.", "Sync browser history", () => syncHistory(true));
+      } else if (err.code === "missing_key") {
+        renderEmpty("Parallel API key missing", "Add PARALLEL_API_KEY to your .env file and restart `psearch serve`.", null);
+      } else {
+        renderEmpty("Search failed", err.detail || err.message || "Unknown error", "Try again", () => search(q));
+      }
+    } finally {
+      state.busy = false;
+      el.go.disabled = false;
+    }
+  }
+
+  /* ------------------------------ domains ------------------------------- */
+  function renderDomains(list) {
+    state.domains = list;
+    const peak = Math.max(1, ...list.map((d) => d.visits));
+    const barWidth = (v) => Math.max(4, Math.round((100 * Math.sqrt(v)) / Math.sqrt(peak)));
+    el.domainList.innerHTML = list.map((d, i) => `
+      <li class="domain-row">
+        <span class="idx">${String(i + 1).padStart(2, "0")}</span>
+        <span class="name" title="${esc(d.domain)}">${esc(d.domain)}</span>
+        <span class="bar"><i style="width:${barWidth(d.visits)}%"></i></span>
+        <span class="visits">${d.visits.toLocaleString()}</span>
+        <button class="drop" data-domain="${esc(d.domain)}" title="Exclude ${esc(d.domain)}">×</button>
+      </li>`).join("");
+    el.domainList.querySelectorAll(".drop").forEach((btn) => {
+      btn.addEventListener("click", () => excludeDomain(btn.dataset.domain));
+    });
+  }
+
+  async function loadDomains() {
+    try {
+      const data = await api("/api/domains");
+      state.lastSync = data.last_sync;
+      renderDomains(data.domains || []);
+      setStatus(data.domains || [], data.reranker, data.api_key);
+      if (!state.query) renderIdle();
+      return data;
+    } catch (err) {
+      el.statusDot.className = "dot warn";
+      el.statusText.textContent = "offline";
+      console.error(err);
+      return null;
+    }
+  }
+
+  async function excludeDomain(domain) {
+    if (!domain) return;
+    try {
+      const data = await api("/api/domains/exclude", { method: "POST", body: JSON.stringify({ domain }) });
+      await loadDomains();
+      toast("Excluded " + domain + " — removed from this index");
+      if (state.query) search(state.query);
+    } catch (err) {
+      toast("Could not exclude: " + (err.detail || err.message));
+    }
+  }
+
+  async function syncHistory(openDrawer) {
+    if (openDrawer) el.drawer.classList.add("open"), el.scrim.classList.add("show");
+    const original = el.syncBtn.textContent;
+    el.syncBtn.disabled = true;
+    el.syncBtn.textContent = "Syncing…";
+    try {
+      const data = await api("/api/sync", { method: "POST", body: JSON.stringify({}) });
+      toast("Synced " + data.count + " domains");
+      await loadDomains();
+      if (state.query) search(state.query);
+    } catch (err) {
+      if (err.status === 404) toast("No browser history found — pass a db path in config.yaml");
+      else toast("Sync failed: " + (err.detail || err.message));
+    } finally {
+      el.syncBtn.disabled = false;
+      el.syncBtn.textContent = original;
+    }
+  }
+
+  /* ------------------------------ controls ------------------------------ */
+  function applyControls() {
+    [...el.modeSeg.querySelectorAll("button")].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode)));
+    el.split.checked = state.split;
+    el.rerank.checked = state.rerank;
+  }
+
+  el.modeSeg.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-mode]");
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    store.set("mode", state.mode);
+    applyControls();
+    if (state.query) search(state.query);
+  });
+  el.split.addEventListener("change", () => {
+    state.split = el.split.checked; store.set("split", state.split);
+    if (state.query) search(state.query);
+  });
+  el.rerank.addEventListener("change", () => {
+    state.rerank = el.rerank.checked; store.set("rerank", state.rerank);
+    if (state.query) search(state.query);
+  });
+
+  el.form.addEventListener("submit", (ev) => { ev.preventDefault(); search(); });
+
+  el.drawerBtn.addEventListener("click", () => {
+    el.drawer.classList.add("open");
+    el.drawer.setAttribute("aria-hidden", "false");
+    el.scrim.classList.add("show");
+    loadDomains();
+  });
+  const closeDrawer = () => {
+    el.drawer.classList.remove("open");
+    el.drawer.setAttribute("aria-hidden", "true");
+    el.scrim.classList.remove("show");
+  };
+  el.drawerClose.addEventListener("click", closeDrawer);
+  el.scrim.addEventListener("click", closeDrawer);
+  el.syncBtn.addEventListener("click", () => syncHistory(false));
+  el.refreshBtn.addEventListener("click", () => loadDomains().then(() => toast("Reloaded")));
+
+  /* ----------------------------- keyboard ------------------------------- */
+  document.addEventListener("keydown", (ev) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (ev.key === "/" && !typing) { ev.preventDefault(); el.input.focus(); el.input.select(); return; }
+    if (ev.key === "Escape") {
+      if (el.drawer.classList.contains("open")) { closeDrawer(); return; }
+      if (typing) { el.input.blur(); return; }
+    }
+    if (ev.key === "Enter" && document.activeElement === el.input) return;
+    if (typing) return;
+    if (ev.key === "j" || ev.key === "ArrowDown") { ev.preventDefault(); focusCard(state.focusIndex + 1); }
+    if (ev.key === "k" || ev.key === "ArrowUp") { ev.preventDefault(); focusCard(state.focusIndex - 1); }
+    if (ev.key === "Enter" && state.focusIndex >= 0) {
+      const card = el.results.querySelectorAll(".card")[state.focusIndex];
+      const link = card && card.querySelector("a.title");
+      if (link) window.open(link.href, "_blank", "noopener");
+    }
+    if (ev.key === "d" && !ev.metaKey && !ev.ctrlKey) {
+      el.drawer.classList.contains("open") ? closeDrawer() : el.drawerBtn.click();
+    }
+  });
+
+  /* ------------------------------- boot --------------------------------- */
+  function boot() {
+    applyControls();
+    const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    loadDomains();
+
+    if (hash) {
+      el.input.value = hash;
+      search(hash);
+    } else {
+      const last = store.get("lastQuery", "");
+      if (last) el.input.placeholder = "Search your top 100 sites… (" + last + ")";
+      el.input.focus();
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

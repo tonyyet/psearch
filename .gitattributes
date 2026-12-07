@@ -1,0 +1,6 @@
+# Normalise line endings so the repo checks out identically on Windows, macOS
+# and Linux (the tool targets all three).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

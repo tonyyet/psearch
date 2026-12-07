@@ -1,0 +1,22 @@
+# --- local environment -------------------------------------------------------
+.venv/
+.env
+
+# `config.yaml` is per-user: it holds your personal domain index (i.e. your
+# browsing habits). The template `config.example.yaml` is tracked instead.
+config.yaml
+
+# --- build / test artefacts --------------------------------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# --- scratch -----------------------------------------------------------------
+.preview/
+.workbuddy/
+*.log
+.DS_Store
