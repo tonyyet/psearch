@@ -36,6 +36,14 @@ cp .env.example .env                 # then add PARALLEL_API_KEY=...
 habits and the other holds a credential. Neither is required — the defaults in
 `src/psearch/config.py` work on their own.
 
+### Or hand it to an agent
+
+Paste this into Claude Code, Codex, Cursor, or anything else with a shell:
+
+```text
+Clone https://github.com/tonyyet/psearch, create a Python 3.11+ venv, pip install -e ., copy config.example.yaml to config.yaml and .env.example to .env, ask me for my Parallel.ai API key (I can get one at platform.parallel.ai) and save it as PARALLEL_API_KEY in .env, then run psearch sync, psearch query "rust async" and psearch serve --open, and tell me the URL — read docs/ if a step fails.
+```
+
 ## Use
 
 ```bash
